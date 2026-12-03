@@ -40,8 +40,8 @@
 
   function intro() {
     if (!hasGsap || reduce) return;
-    gsap.from('.hero h1 .line', { yPercent: 60, opacity: 0, duration: 1.2, stagger: 0.12, ease: 'power4.out' });
-    gsap.from('.hero .lead, .hero .actions, .hero-meta', { y: 24, opacity: 0, duration: 1, stagger: 0.1, delay: 0.35, ease: 'power3.out' });
+    gsap.from('.hero h1 .line', { yPercent: 25, duration: 1, stagger: 0.1, ease: 'power4.out' }); // no fade: the headline must be visible on first paint
+    gsap.from('.hero .actions, .hero-meta', { y: 20, opacity: 0, duration: 0.8, stagger: 0.1, delay: 0.2, ease: 'power3.out' });
   }
 
   if (!hasGsap) return;
