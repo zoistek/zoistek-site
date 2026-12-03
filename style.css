@@ -107,6 +107,7 @@ main, .footer, .nav { position: relative; z-index: 1; }
 .site-nav { display: flex; align-items: center; gap: 14px; font-size: 13px; margin-bottom: 30px; }
 .site-nav b { margin-right: auto; font-family: var(--serif); font-weight: 600; font-size: 18px; }
 .site-nav span { width: 40px; height: 6px; border-radius: 3px; background: #2a2a2a; }
+.site-nav em, .site-hero em, .site-nav b { white-space: nowrap; }
 .site-nav em, .site-hero em { font-style: normal; color: #000; background: var(--green); border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 700; }
 .site-hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; align-items: center; margin-bottom: 22px; }
 .site-hero strong { display: block; font: 600 28px/1.05 var(--serif); letter-spacing: -0.02em; margin-bottom: 14px; }
@@ -250,14 +251,13 @@ body:not(.home) .nav { background: rgba(0,0,0,.85); }
   .services.ready .svc.is-active { display: block; }
   .stage { height: auto; min-height: 300px; order: 2; } /* fills the rest of the pinned screen */
   .mock { grid-template-columns: auto auto; justify-content: center; align-content: center; gap: 10px 8px; }
-  .mock > :not(.chip) { grid-column: 1 / -1; justify-self: center; max-height: calc(100% - 52px); overflow: hidden; } /* always leaves room for the chips */
+  .mock > :not(.chip) { grid-column: 1 / -1; justify-self: center; }
   .chip, .mock.is-active .chip { position: static; animation: none; font-size: 13px; padding: 7px 12px; }
   .chip-a { justify-self: end; } .chip-b { justify-self: start; }
   .cards, .faq, .contact { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
   .hero-meta p:nth-child(2) { display: none; }
-  .win { transform: scale(.9); }
   .site-hero strong { font-size: 22px; }
   .f-row { grid-template-columns: 90px 1fr 48px; }
   .phone { width: 230px; }
@@ -341,3 +341,11 @@ body:not(.home) .nav { background: rgba(0,0,0,.85); }
 .cookie p { font-size: 14px; color: var(--muted); margin: 0; }
 .cookie a { color: var(--green); }
 @media (max-width: 560px) { .cookie { right: 96px; } }
+
+/* phones: shrink the service mockups to fit whole (zoom shrinks layout too, so chips never overlap), steps in a 2x2 grid */
+@media (max-width: 560px) {
+  .mock > :not(.chip) { zoom: .68; }
+  .player-tabs { grid-template-columns: 1fr 1fr; }
+  .tab { font-size: 17px; padding: 12px 10px; }
+}
+@media (max-width: 560px) and (max-height: 760px) { .mock > :not(.chip) { zoom: .58; } }

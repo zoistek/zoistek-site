@@ -1,17 +1,25 @@
-# Zoistek: HTTPS, compression and long browser caching (Apache on IONOS)
+# ---- Zoistek static site (homepage + pages); WordPress below still serves the app pages and /wp-admin ----
+DirectoryIndex index.html index.php
+
+<IfModule mod_rewrite.c>
 RewriteEngine On
+RewriteBase /
 RewriteCond %{HTTPS} off
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
-RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
-RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+# old WordPress pages -> new pages
+RewriteRule ^privacy-policy/?$ /privacy.html [R=301,L]
+RewriteRule ^terms-conditions/?$ /terms.html [R=301,L]
+RewriteRule ^appointment/?$ /booking.html [R=301,L]
+RewriteRule ^uncategorized(/.*)?$ / [R=301,L]
+</IfModule>
 
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE text/html text/css application/javascript text/javascript application/json image/svg+xml text/xml application/xml text/plain
 </IfModule>
 
 <IfModule mod_headers.c>
-  <FilesMatch "\.(css|js|svg|jpg|png|woff2)$">
-    Header set Cache-Control "public, max-age=31536000, immutable"
+  <FilesMatch "\.(css|js|svg|png|jpg|woff2)$">
+    Header set Cache-Control "public, max-age=31536000"
   </FilesMatch>
   <FilesMatch "\.html$">
     Header set Cache-Control "no-cache"
@@ -19,3 +27,40 @@ RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>
+# ---- end Zoistek ----
+
+# Block the include-only files.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteBase /
+RewriteRule ^wp-admin/includes/ - [F,L]
+RewriteRule !^wp-includes/ - [S=3]
+RewriteRule ^wp-includes/[^/]+\.php$ - [F,L]
+RewriteRule ^wp-includes/js/tinymce/langs/.+\.php - [F,L]
+RewriteRule ^wp-includes/theme-compat/ - [F,L]
+</IfModule>
+<Files wp-config.php>
+<IfModule !mod_authz_core.c>
+order allow,deny
+deny from all
+</IfModule>
+<IfModule mod_authz_core.c>
+require all denied
+</IfModule>
+</Files>
+
+# BEGIN WordPress
+# The directives (lines) between "BEGIN WordPress" and "END WordPress" are
+# dynamically generated, and should only be modified via WordPress filters.
+# Any changes to the directives between these markers will be overwritten.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteBase /
+RewriteRule ^index\.php$ - [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . /index.php [L]
+</IfModule>
+
+# END WordPress
