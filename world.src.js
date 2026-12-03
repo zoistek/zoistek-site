@@ -351,7 +351,7 @@ function init() {
     contact: D(0, 2.4, 8.4, 0, 1.6, 0),
   };
   const shotsSmall = {
-    top: D(3.0, 3.1, 5.2, 0, 0.5, -0.5),
+    top: D(3.8, 3.8, 7.0, 0, -0.3, -0.5), // phone: robot sits between the menu and the headline
     about: D(5.6, 3.4, 2.2, 0, 2.6, -0.6),
     services: D(3.4, 2.8, 5.6, 0, -0.4, -0.6),
     how: D(-4.4, 3.2, 4.4, 0, -0.2, -0.5),
@@ -399,6 +399,7 @@ function init() {
   }
   addEventListener('resize', resize);
   resize();
+  new ResizeObserver(() => layout()).observe(document.body);
   addEventListener('load', layout);
   setTimeout(layout, 1500); // fonts/images can shift section positions after first paint
 
@@ -407,21 +408,24 @@ function init() {
   const pointer = { x: 0, y: 0 };
   addEventListener('pointermove', (e) => { pointer.x = e.clientX / innerWidth - 0.5; pointer.y = e.clientY / innerHeight - 0.5; }, { passive: true });
 
-  let mode = '', modeStart = 0, lastDraw = -1, sw = 0, first = true;
+  let mode = '', modeStart = 0, lastDraw = -1, sw = 0, first = true, dirty = true;
   const clock = new THREE.Clock();
 
   function frame() {
-    const t = clock.getElapsedTime();
+    const t = reduce ? 0 : clock.getElapsedTime(); // reduced motion: everything time-based holds still
     const id = sectionNow();
 
     // screen
     const m = modeFor(id, t);
-    if (m !== mode) { mode = m; modeStart = t; }
+    if (m !== mode) { mode = m; modeStart = t; dirty = true; }
     const mt = reduce ? 10 : t - modeStart;
-    if (t - lastDraw > 1 / 30 || reduce) { screens[mode](mt); screenTex.needsUpdate = true; lastDraw = t; }
+    // screens animate for their first few seconds (launch's lead counter runs longer); then the texture is left alone
+    const live = mt < (mode === 'launch' ? 19 : 6);
+    if (dirty || (live && t - lastDraw > 1 / 30)) { screens[mode](mt); screenTex.needsUpdate = true; lastDraw = t; dirty = false; }
 
     // camera
     shotAt(scrollY, camPos, camLook);
+    if (reduce) { camPos.copy(shots[id].pos); camLook.copy(shots[id].look); } // jump cut per section, no camera travel
     const k = reduce ? 1 : 0.07;
     curPos.lerp(camPos, k); curLook.lerp(camLook, k);
     camera.position.copy(curPos);
@@ -460,7 +464,7 @@ function init() {
     }
   }
 
-  document.fonts?.ready.then(() => { lastDraw = -1; layout(); });
+  document.fonts?.ready.then(() => { dirty = true; layout(); });
   if (reduce) {
     frame();
     addEventListener('scroll', () => requestAnimationFrame(frame), { passive: true });
@@ -468,5 +472,13 @@ function init() {
   } else {
     renderer.setAnimationLoop(frame);
   }
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); renderer.setAnimationLoop(null); });
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    renderer.setAnimationLoop(null);
+    document.documentElement.classList.remove('has-3d'); // show the HTML service mockups again
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    first = true; dirty = true; // has-3d returns after the next successful frame
+    if (reduce) frame(); else renderer.setAnimationLoop(frame);
+  });
 }
