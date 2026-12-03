@@ -160,7 +160,10 @@
     const tabs = $$('.tab', player), panes = $$('.pane', player);
     const pauseBtn = document.createElement('button');
     pauseBtn.type = 'button'; pauseBtn.className = 'player-pause';
-    if (!reduce) $('.player-tabs', player).append(pauseBtn); // reduced motion: steps never auto-play, so no play button
+    // pause sits beside the tablist, not inside it (a tablist may only hold tabs)
+    const tabList = $('.player-tabs', player), side = document.createElement('div');
+    side.className = 'player-side'; tabList.before(side); side.append(tabList);
+    if (!reduce) side.append(pauseBtn); // reduced motion: steps never auto-play, so no play button
     let cur = 0, visible = false, hovering = false, stopped = reduce;
     const sync = () => {
       player.classList.toggle('paused', !visible || hovering || stopped);

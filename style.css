@@ -74,7 +74,7 @@ main, .footer, .nav { position: relative; z-index: 1; }
 .statement { padding: var(--gap) var(--pad); max-width: 1240px; margin: 0 auto; }
 .words { font: 500 clamp(28px, 3.8vw, 56px)/1.15 var(--serif); letter-spacing: -0.025em; text-shadow: 0 2px 30px #000, 0 0 60px rgba(0,0,0,.8); }
 .words .w { opacity: .42; transition: opacity .2s; }
-.words em .w { color: var(--green); }
+.words em .w { color: var(--green); opacity: .75; } /* dim green still passes contrast */
 
 /* 3. services, pinned */
 .services.ready { height: 400vh; }
@@ -195,7 +195,7 @@ main, .footer, .nav { position: relative; z-index: 1; }
 
 /* how: step player */
 .player { display: grid; grid-template-columns: 300px 1fr; gap: 20px; margin-top: 64px; }
-.player-tabs { display: grid; gap: 8px; align-content: start; }
+.player-tabs, .player-side { display: grid; gap: 8px; align-content: start; }
 .tab { position: relative; overflow: hidden; text-align: left; font: 600 26px var(--serif); letter-spacing: -0.02em; color: var(--dim); background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px; cursor: pointer; transition: color .3s, border-color .3s; }
 .tab:hover { color: var(--ink); }
 .tab.is-on { color: var(--ink); border-color: #333; }
@@ -265,7 +265,7 @@ body:not(.home) .nav { background: rgba(0,0,0,.85); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
   .js .reveal { opacity: 1; transform: none; }
-  .words .w { opacity: 1; }
+  .words .w, .words em .w { opacity: 1; }
 }
 
 /* sweep button: a green light runs round the border */
