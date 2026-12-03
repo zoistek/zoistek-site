@@ -298,3 +298,7 @@ body:not(.home) .nav { background: rgba(0,0,0,.85); }
 /* soft shade on the left so text always reads over the 3D */
 .home::after { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0,0,0,.6), rgba(0,0,0,.15) 55%, rgba(0,0,0,0)); }
 @media (max-width: 760px) { .home::after { background: rgba(0,0,0,.35); } }
+
+/* booking page: wider column, calendar sits on a white card (the widget is light) */
+.page-wide { max-width: 1000px; }
+.booking-frame { margin: 32px 0; background: #fff; border-radius: 20px; overflow: hidden; min-height: 640px; }
