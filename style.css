@@ -312,3 +312,7 @@ body:not(.home) .nav { background: rgba(0,0,0,.85); }
   .contact-copy .btn { width: 100%; justify-content: center; }
   form .btn { justify-self: stretch; justify-content: center; }
 }
+
+/* the GHL widget has a thin white edge at its top/sides: crop it off */
+.booking-frame { background: #151515; }
+.booking-frame iframe { display: block; margin: -16px 0 0 -4px; width: calc(100% + 8px) !important; }
