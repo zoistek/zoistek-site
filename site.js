@@ -160,7 +160,7 @@
     const tabs = $$('.tab', player), panes = $$('.pane', player);
     const pauseBtn = document.createElement('button');
     pauseBtn.type = 'button'; pauseBtn.className = 'player-pause';
-    $('.player-tabs', player).append(pauseBtn);
+    if (!reduce) $('.player-tabs', player).append(pauseBtn); // reduced motion: steps never auto-play, so no play button
     let cur = 0, visible = false, hovering = false, stopped = reduce;
     const sync = () => {
       player.classList.toggle('paused', !visible || hovering || stopped);
@@ -314,4 +314,29 @@
         : 'Sorry, that didn\'t send. Please try again or email <a href="mailto:info@zoistek.com">info@zoistek.com</a>.';
     }
   });
+})();
+
+// Chat widget loads on the first interaction, so it doesn't slow the first paint. Cookie notice shows once.
+(() => {
+  const evs = ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'scroll', 'keydown'];
+  const go = () => {
+    evs.forEach((e) => removeEventListener(e, go));
+    const c = document.createElement('script');
+    c.src = 'https://widgets.leadconnectorhq.com/loader.js';
+    c.dataset.resourcesUrl = 'https://widgets.leadconnectorhq.com/chat-widget/loader.js';
+    c.dataset.widgetId = '6ac9f2dbb17ff091c69a9a42';
+    document.body.appendChild(c);
+  };
+  evs.forEach((e) => addEventListener(e, go, { once: true, passive: true }));
+
+  let seen = false;
+  try { seen = localStorage.getItem('zCookies') === '1'; } catch {}
+  if (seen) return;
+  const bar = document.createElement('div');
+  bar.className = 'cookie';
+  bar.setAttribute('role', 'region');
+  bar.setAttribute('aria-label', 'Cookie notice');
+  bar.innerHTML = '<p>We only use essential cookies. <a href="cookies.html">Cookie Policy</a></p><button type="button" class="btn btn-sm">OK</button>';
+  bar.querySelector('button').addEventListener('click', () => { try { localStorage.setItem('zCookies', '1'); } catch {} bar.remove(); });
+  document.body.appendChild(bar);
 })();

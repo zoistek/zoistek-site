@@ -73,7 +73,7 @@ main, .footer, .nav { position: relative; z-index: 1; }
 /* 2. statement */
 .statement { padding: var(--gap) var(--pad); max-width: 1240px; margin: 0 auto; }
 .words { font: 500 clamp(28px, 3.8vw, 56px)/1.15 var(--serif); letter-spacing: -0.025em; text-shadow: 0 2px 30px #000, 0 0 60px rgba(0,0,0,.8); }
-.words .w { opacity: .14; transition: opacity .2s; }
+.words .w { opacity: .42; transition: opacity .2s; }
 .words em .w { color: var(--green); }
 
 /* 3. services, pinned */
@@ -248,8 +248,11 @@ body:not(.home) .nav { background: rgba(0,0,0,.85); }
   .services-list h2 { margin-bottom: 14px; }
   .services.ready .svc { display: none; }
   .services.ready .svc.is-active { display: block; }
-  .stage { height: 46vh; order: 2; }
-  .chip-a { right: 0; } .chip-b { left: 0; }
+  .stage { height: auto; min-height: 300px; order: 2; } /* fills the rest of the pinned screen */
+  .mock { grid-template-columns: auto auto; justify-content: center; align-content: center; gap: 10px 8px; }
+  .mock > :not(.chip) { grid-column: 1 / -1; justify-self: center; max-height: calc(100% - 52px); overflow: hidden; } /* always leaves room for the chips */
+  .chip, .mock.is-active .chip { position: static; animation: none; font-size: 13px; padding: 7px 12px; }
+  .chip-a { justify-self: end; } .chip-b { justify-self: start; }
   .cards, .faq, .contact { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
@@ -333,3 +336,8 @@ body:not(.home) .nav { background: rgba(0,0,0,.85); }
 .player-pause { justify-self: start; font: 500 14px var(--sans); color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; cursor: pointer; transition: color .2s, border-color .2s; }
 .player-pause:hover { color: var(--ink); border-color: var(--green); }
 @media (max-width: 960px) { .player-pause { grid-column: 1 / -1; } }
+
+.cookie { position: fixed; left: 16px; bottom: 16px; z-index: 50; max-width: 420px; display: flex; align-items: center; gap: 14px; background: var(--bg-2); border: 1px solid #2c2c2c; border-radius: 14px; padding: 12px 14px; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+.cookie p { font-size: 14px; color: var(--muted); margin: 0; }
+.cookie a { color: var(--green); }
+@media (max-width: 560px) { .cookie { right: 96px; } }

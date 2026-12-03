@@ -27,8 +27,10 @@ async function boot() {
 }
 // Skip the scene for visitors who asked to save data; otherwise start it once the page has loaded and the browser is idle.
 if (!navigator.connection?.saveData) {
-  const later = () => ('requestIdleCallback' in window ? requestIdleCallback(boot, { timeout: 1500 }) : setTimeout(boot, 200));
-  if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true });
+  // Start the scene on the first scroll, touch, mouse move or key press, so the page itself loads and responds first.
+  const evs = ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'scroll', 'keydown'];
+  const go = () => { evs.forEach((e) => removeEventListener(e, go)); boot(); };
+  evs.forEach((e) => addEventListener(e, go, { once: true, passive: true }));
 } else canvas.remove();
 
 function init() {
@@ -408,7 +410,7 @@ function init() {
   const pointer = { x: 0, y: 0 };
   addEventListener('pointermove', (e) => { pointer.x = e.clientX / innerWidth - 0.5; pointer.y = e.clientY / innerHeight - 0.5; }, { passive: true });
 
-  let mode = '', modeStart = 0, lastDraw = -1, sw = 0, first = true, dirty = true;
+  let mode = '', modeStart = 0, lastDraw = -1, lastMt = 0, sw = 0, first = true, dirty = true;
   const clock = new THREE.Clock();
 
   function frame() {
@@ -420,8 +422,9 @@ function init() {
     if (m !== mode) { mode = m; modeStart = t; dirty = true; }
     const mt = reduce ? 10 : t - modeStart;
     // screens animate for their first few seconds (launch's lead counter runs longer); then the texture is left alone
-    const live = mt < (mode === 'launch' ? 19 : 6);
-    if (dirty || (live && t - lastDraw > 1 / 30)) { screens[mode](mt); screenTex.needsUpdate = true; lastDraw = t; dirty = false; }
+    const end = mode === 'launch' ? 19 : 6, live = mt < end;
+    // draw while animating, plus once more after the cutoff so the finished screen is always shown
+    if (dirty || (live && t - lastDraw > 1 / 30) || (!live && lastMt < end)) { screens[mode](mt); screenTex.needsUpdate = true; lastDraw = t; lastMt = mt; dirty = false; }
 
     // camera
     shotAt(scrollY, camPos, camLook);
