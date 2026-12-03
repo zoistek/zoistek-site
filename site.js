@@ -22,16 +22,20 @@
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     n.connect(f).connect(g).connect(out()); n.start(t);
   };
+  // app-style taps (think iOS keyboard / toggles): tiny filtered noise transients + a short muted body, no melody
+  const burst = (dur, vol, type, freq, q = 0.7) => {
+    const t = ctx.currentTime, b = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+    const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    n.buffer = b; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
+    n.connect(f).connect(g).connect(out()); n.start(t);
+  };
   let lastTick = 0;
   window.zSound = {
-    // text reveal: a faint haptic-style tick
-    tick: () => { if (!ok()) return; const n = performance.now(); if (n - lastTick < 55) return; lastTick = n; note(3400, 0, 0.018, 0.018, 0.85); },
-    // service change: two-note glass chime (E6 -> B6)
-    blip: () => { if (!ok()) return; note(1318.5, 0, 0.16, 0.035); note(1975.5, 0.055, 0.22, 0.03); },
-    // button tap: short soft pop
-    click: () => { if (!ok()) return; note(1150, 0, 0.045, 0.06, 0.7); },
-    // step/tab change: airy swipe with a soft tone underneath
-    whoosh: () => { if (!ok()) return; air(0.26, 0.035, 900, 3800); note(880, 0.04, 0.18, 0.02, 1.25); },
+    tick: () => { if (!ok()) return; const n = performance.now(); if (n - lastTick < 60) return; lastTick = n; burst(0.006, 0.05, 'highpass', 5000); },
+    blip: () => { if (!ok()) return; burst(0.01, 0.09, 'bandpass', 1800, 1); note(420, 0, 0.035, 0.05); },
+    click: () => { if (!ok()) return; burst(0.008, 0.14, 'bandpass', 2600, 1.2); note(640, 0, 0.025, 0.04); },
+    whoosh: () => { if (!ok()) return; air(0.16, 0.018, 1400, 3200); },
   };
   document.addEventListener('click', (e) => { if (e.target.closest('a, button, summary, .btn') && !e.target.closest('.sound-toggle')) window.zSound.click(); });
   const btn = document.createElement('button');
