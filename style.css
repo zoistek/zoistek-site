@@ -36,7 +36,8 @@ em { font-style: normal; color: var(--green); }
 @keyframes loader-out { to { opacity: 0; visibility: hidden; } }
 
 /* the 3D world sits behind everything */
-#world { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; display: block; }
+#world { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; display: block; opacity: 0; transition: opacity 1.2s ease; }
+.has-3d #world { opacity: 1; }
 main, .footer, .nav { position: relative; z-index: 1; }
 
 /* nav */

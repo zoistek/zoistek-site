@@ -18,17 +18,7 @@
   const onScroll = () => nav && nav.classList.toggle('scrolled', scrollY > 40);
   addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
-  // loader: world.js calls zHideLoader when the first frame is drawn; fallback after 5s
-  const loader = $('#loader'), pct = $('#loader-pct');
-  let shown = 0, hidden = false;
-  const tick = setInterval(() => { shown = Math.min(shown + Math.ceil((92 - shown) / 8), 92); if (pct) pct.textContent = shown + '%'; }, 80);
-  window.zHideLoader = () => {
-    if (hidden || !loader) return; hidden = true;
-    clearInterval(tick); if (pct) pct.textContent = '100%';
-    setTimeout(() => { loader.classList.add('done'); intro(); }, 250);
-  };
-  setTimeout(window.zHideLoader, 5000);
-  if (!$('#world')) window.zHideLoader(); // pages without the 3D world
+  window.zHideLoader = () => {}; // no blocking loader any more; kept so the 3D scene's call is harmless
 
   // services: which of the five is active, from scroll position inside the tall section
   const svcs = $$('.svc'), mocks = $$('.mock');
@@ -56,6 +46,7 @@
 
   if (!hasGsap) return;
   document.documentElement.classList.add('js');
+  intro();
   gsap.registerPlugin(ScrollTrigger);
 
   // smooth scroll (skipped for reduced motion)

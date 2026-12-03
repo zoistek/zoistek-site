@@ -2,9 +2,8 @@
 // The monitor's screen changes with the section you're on (website → funnel → app → social → ads → launched),
 // the camera moves between shots, and at the contact section the robot swivels round and waves.
 // Source of the inline module in index.html (inlined so the page also works when opened straight from disk).
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+// three.js is loaded lazily (see boot below) so the page paints and becomes usable first.
+let THREE, RoomEnvironment, RoundedBoxGeometry;
 
 const canvas = document.getElementById('world');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -12,13 +11,25 @@ const small = innerWidth < 760;
 const GREEN = 0x00a025;
 
 let renderer;
-try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-} catch {
-  canvas.remove();
-  window.zHideLoader?.();
+async function boot() {
+  try {
+    [THREE, { RoomEnvironment }, { RoundedBoxGeometry }] = await Promise.all([
+      import('three'),
+      import('three/addons/environments/RoomEnvironment.js'),
+      import('three/addons/geometries/RoundedBoxGeometry.js'),
+    ]);
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: !small, powerPreference: 'high-performance' });
+  } catch {
+    canvas.remove(); // offline, blocked CDN or no WebGL: the page works without the scene
+    return;
+  }
+  init();
 }
-if (renderer) init();
+// Skip the scene for visitors who asked to save data; otherwise start it once the page has loaded and the browser is idle.
+if (!navigator.connection?.saveData) {
+  const later = () => ('requestIdleCallback' in window ? requestIdleCallback(boot, { timeout: 1500 }) : setTimeout(boot, 200));
+  if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true });
+} else canvas.remove();
 
 function init() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.25 : 1.5));

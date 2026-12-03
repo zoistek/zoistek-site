@@ -10,16 +10,12 @@
 <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
 <link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1796274187">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="style.css?v=1796275974">
 </head>
 <body class="home">
 
 <a href="#main" class="skip">Skip to content</a>
-
-<div class="loader" id="loader" aria-hidden="true">
-  <span class="loader-z">Z</span>
-  <span class="loader-pct" id="loader-pct">0%</span>
-</div>
 
 <canvas id="world" aria-hidden="true"></canvas>
 
@@ -257,19 +253,18 @@
   <p>© <span id="year"></span> Zoistek Ltd · 128 City Road, London EC1V 2NX · <a href="mailto:info@zoistek.com">info@zoistek.com</a> · <a href="booking.html">Book a call</a> · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms &amp; Conditions</a></p>
 </footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
-<script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
-<script src="site.js?v=1796274187"></script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script defer src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
+<script defer src="site.js?v=1796275974"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // The scene behind the page: a sleek black-and-green robot at a desk, building client work on its monitor.
 // The monitor's screen changes with the section you're on (website → funnel → app → social → ads → launched),
 // the camera moves between shots, and at the contact section the robot swivels round and waves.
 // Source of the inline module in index.html (inlined so the page also works when opened straight from disk).
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+// three.js is loaded lazily (see boot below) so the page paints and becomes usable first.
+let THREE, RoomEnvironment, RoundedBoxGeometry;
 
 const canvas = document.getElementById('world');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -277,13 +272,25 @@ const small = innerWidth < 760;
 const GREEN = 0x00a025;
 
 let renderer;
-try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-} catch {
-  canvas.remove();
-  window.zHideLoader?.();
+async function boot() {
+  try {
+    [THREE, { RoomEnvironment }, { RoundedBoxGeometry }] = await Promise.all([
+      import('three'),
+      import('three/addons/environments/RoomEnvironment.js'),
+      import('three/addons/geometries/RoundedBoxGeometry.js'),
+    ]);
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: !small, powerPreference: 'high-performance' });
+  } catch {
+    canvas.remove(); // offline, blocked CDN or no WebGL: the page works without the scene
+    return;
+  }
+  init();
 }
-if (renderer) init();
+// Skip the scene for visitors who asked to save data; otherwise start it once the page has loaded and the browser is idle.
+if (!navigator.connection?.saveData) {
+  const later = () => ('requestIdleCallback' in window ? requestIdleCallback(boot, { timeout: 1500 }) : setTimeout(boot, 200));
+  if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true });
+} else canvas.remove();
 
 function init() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.25 : 1.5));
