@@ -1,7 +1,7 @@
 // Sound effects, generated in the browser (no audio files, ~1KB). Browsers only allow sound after the first click/tap.
 (() => {
-  let ctx = null, muted = false;
-  try { muted = localStorage.getItem('zMute') === '1'; } catch {}
+  let ctx = null, muted = true; // sound is off until the visitor turns it on
+  try { muted = localStorage.getItem('zMute') !== '0'; } catch {}
   const unlock = () => { if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } ctx?.resume?.(); };
   addEventListener('pointerdown', unlock, { capture: true }); addEventListener('keydown', unlock, { capture: true });
   // modern UI palette: soft attack, short glassy sines, a touch of filtering; master bus keeps it gentle
