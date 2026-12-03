@@ -5,11 +5,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: /'); exit; }
 // honeypot: bots fill the hidden "website" field
 if (!empty($_POST['website'])) { header('Location: /thanks.html'); exit; }
 
-$clean = fn($k, $max) => trim(mb_substr(str_replace(["\r", "\n"], ' ', $_POST[$k] ?? ''), 0, $max));
+$str = fn($k) => is_string($_POST[$k] ?? null) ? $_POST[$k] : ''; // a field sent as an array counts as empty
+$clean = fn($k, $max) => trim(mb_substr(str_replace(["\r", "\n"], ' ', $str($k)), 0, $max));
 $name    = $clean('name', 100);
-$email   = filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL);
+$email   = filter_var(trim($str('email')), FILTER_VALIDATE_EMAIL);
 $service = $clean('service', 60);
-$message = trim(mb_substr($_POST['message'] ?? '', 0, 5000));
+$message = trim(mb_substr($str('message'), 0, 5000));
 
 if (!$name || !$email || !$message) { http_response_code(400); exit('Please fill in your name, a valid email and a message. <a href="/#contact">Go back</a>'); }
 

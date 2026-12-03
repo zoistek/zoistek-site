@@ -28,6 +28,7 @@
   };
   const services = $('.services');
   if (services) {
+    services.classList.add('ready'); // CSS hides inactive descriptions only from here on
     let last = -1;
     const update = () => {
       const r = services.getBoundingClientRect();
@@ -56,7 +57,7 @@
     lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add((t) => lenis.raf(t * 1000));
     gsap.ticker.lagSmoothing(0);
-    $$('a[href^="#"]').forEach((a) => a.addEventListener('click', (e) => {
+    $$('a[href^="#"]:not(.skip)').forEach((a) => a.addEventListener('click', (e) => {
       const t = $(a.getAttribute('href'));
       if (t) { e.preventDefault(); lenis.scrollTo(t, { offset: a.getAttribute('href') === '#top' ? 0 : -20 }); }
     }));
@@ -153,46 +154,70 @@
     hero.addEventListener('pointerleave', () => { mx = my = -9999; requestAnimationFrame(run); });
   }
 
-  // step player: auto-advances while on screen, pauses on hover, click to jump
+  // step player: auto-advances while visible; stops on hover, when a tab gets keyboard focus, or via Pause
   const player = $('.player');
   if (player) {
     const tabs = $$('.tab', player), panes = $$('.pane', player);
-    let cur = 0;
+    const pauseBtn = document.createElement('button');
+    pauseBtn.type = 'button'; pauseBtn.className = 'player-pause';
+    $('.player-tabs', player).append(pauseBtn);
+    let cur = 0, visible = false, hovering = false, stopped = reduce;
+    const sync = () => {
+      player.classList.toggle('paused', !visible || hovering || stopped);
+      pauseBtn.textContent = stopped ? 'Play steps' : 'Pause steps';
+      pauseBtn.setAttribute('aria-pressed', String(stopped));
+    };
+    tabs.forEach((t, k) => {
+      t.id = 'step-tab-' + k; panes[k].id = 'step-pane-' + k;
+      t.setAttribute('aria-controls', panes[k].id); panes[k].setAttribute('aria-labelledby', t.id);
+    });
     const go = (i) => {
       cur = (i + tabs.length) % tabs.length;
-      tabs.forEach((t, k) => { t.classList.toggle('is-on', k === cur); t.setAttribute('aria-selected', k === cur); });
-      panes.forEach((p, k) => p.classList.toggle('is-on', k === cur));
-      // restart the bar animation on the active tab
+      tabs.forEach((t, k) => { const on = k === cur; t.classList.toggle('is-on', on); t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
+      panes.forEach((p, k) => { const on = k === cur; p.classList.toggle('is-on', on); p.toggleAttribute('inert', !on); p.setAttribute('aria-hidden', String(!on)); });
+      // restart the progress bar on the active tab
       const bar = tabs[cur].querySelector('i'); bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
     };
     tabs.forEach((t, i) => {
       t.addEventListener('click', () => go(i));
-      t.querySelector('i').addEventListener('animationend', () => { if (!reduce) go(cur + 1); });
+      t.querySelector('i').addEventListener('animationend', () => { if (!stopped) go(cur + 1); });
       t.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); go(cur + 1); tabs[cur].focus(); }
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); go(cur - 1); tabs[cur].focus(); }
+        const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!d) return;
+        e.preventDefault(); go(i + d); tabs[cur].focus(); // move from the focused tab, not the auto-advanced one
       });
     });
-    player.addEventListener('pointerenter', () => player.classList.add('paused'));
-    player.addEventListener('pointerleave', () => player.classList.remove('paused'));
-    if (reduce) player.classList.add('paused');
-    else new IntersectionObserver(([e]) => player.classList.toggle('paused', !e.isIntersecting)).observe(player);
+    player.addEventListener('focusin', (e) => { if (e.target !== pauseBtn) { stopped = true; sync(); } });
+    pauseBtn.addEventListener('click', () => { stopped = !stopped; sync(); });
+    player.addEventListener('pointerenter', () => { hovering = true; sync(); });
+    player.addEventListener('pointerleave', () => { hovering = false; sync(); });
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; sync(); }).observe(player);
+    go(0); sync();
   }
 
-  // FAQ: smooth open/close, one open at a time
-  $$('.faq details').forEach((d) => {
-    const s = d.querySelector('summary'), a = d.querySelector('.ans');
-    s.addEventListener('click', (e) => {
-      if (reduce || !a.animate) return;
-      e.preventDefault();
-      const close = (el) => {
-        const ans = el.querySelector('.ans');
-        ans.animate([{ height: ans.offsetHeight + 'px' }, { height: '0px' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => { el.open = false; };
-      };
-      if (d.open) return close(d);
-      $$('.faq details[open]').forEach(close);
+  // FAQ: smooth open/close, one open at a time. A newer animation cancels the older one,
+  // and only the latest close animation may set open = false.
+  const ease = 'cubic-bezier(.2,.8,.2,1)';
+  const animateFaq = (d, open) => {
+    const a = d.querySelector('.ans');
+    d._want = open;
+    d._anim?.cancel();
+    if (open) {
       d.open = true;
-      a.animate([{ height: '0px' }, { height: a.offsetHeight + 'px' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      d._anim = a.animate([{ height: '0px' }, { height: a.scrollHeight + 'px' }], { duration: 380, easing: ease });
+    } else {
+      const anim = a.animate([{ height: a.offsetHeight + 'px' }, { height: '0px' }], { duration: 300, easing: ease });
+      d._anim = anim;
+      anim.onfinish = () => { if (d._anim === anim) d.open = false; };
+    }
+  };
+  $$('.faq details').forEach((d) => {
+    d.querySelector('summary').addEventListener('click', (e) => {
+      if (reduce || !d.animate) return;
+      e.preventDefault();
+      const want = !(d._want ?? d.open);
+      if (want) $$('.faq details').forEach((o) => { if (o !== d && (o._want ?? o.open)) animateFaq(o, false); });
+      animateFaq(d, want);
     });
   });
 
@@ -219,15 +244,18 @@
     const checks = [['f-name', (v) => v.trim().length > 1], ['f-email', (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())], ['f-msg', (v) => v.trim().length > 4]];
     checks.forEach(([id]) => {
       const el = document.getElementById(id);
-      el.setAttribute('aria-describedby', 'e-' + id.slice(2));
-      el.addEventListener('input', () => el.parentElement.classList.remove('bad'));
+      el.addEventListener('input', () => {
+        el.parentElement.classList.remove('bad');
+        el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby');
+      });
     });
     form.addEventListener('submit', (e) => {
       let first = null;
       checks.forEach(([id, ok]) => {
         const el = document.getElementById(id), bad = !ok(el.value);
         el.parentElement.classList.toggle('bad', bad);
-        el.setAttribute('aria-invalid', bad);
+        if (bad) { el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'e-' + id.slice(2)); }
+        else { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); }
         if (bad && !first) first = el;
       });
       if (first) { e.preventDefault(); first.focus(); }
@@ -244,12 +272,9 @@
   let hide;
   document.querySelectorAll('a[href^="mailto:"]').forEach((a) => a.addEventListener('click', () => {
     const email = a.getAttribute('href').slice(7).split('?')[0];
-    const done = () => {
-      toast.textContent = 'Email copied: ' + email;
-      toast.classList.add('on'); clearTimeout(hide);
-      hide = setTimeout(() => toast.classList.remove('on'), 2600);
-    };
-    if (navigator.clipboard) navigator.clipboard.writeText(email).then(done, done); else done();
+    const show = (text) => { toast.textContent = text; toast.classList.add('on'); clearTimeout(hide); hide = setTimeout(() => toast.classList.remove('on'), 3200); };
+    const failed = () => show('Our email: ' + email); // clipboard blocked: show the address to copy by hand
+    if (navigator.clipboard) navigator.clipboard.writeText(email).then(() => show('Email copied: ' + email), failed); else failed();
   }));
 })();
 
@@ -276,12 +301,17 @@
     };
     btn.disabled = true; label.textContent = 'Sending…'; msg.textContent = '';
     try {
-      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal })
+        .finally(() => clearTimeout(timer));
       if (!r.ok) throw new Error('HTTP ' + r.status);
       location.href = 'thanks.html';
-    } catch {
+    } catch (err) {
       btn.disabled = false; label.textContent = 'Send message';
-      msg.innerHTML = 'Sorry, that didn\'t send. Please try again or email <a href="mailto:info@zoistek.com">info@zoistek.com</a>.';
+      // a timeout may still have arrived, so we say so instead of resending; the form keeps what they typed
+      msg.innerHTML = err.name === 'AbortError'
+        ? 'We couldn\'t confirm your message was sent. Please email <a href="mailto:info@zoistek.com">info@zoistek.com</a> to be sure.'
+        : 'Sorry, that didn\'t send. Please try again or email <a href="mailto:info@zoistek.com">info@zoistek.com</a>.';
     }
   });
 })();
