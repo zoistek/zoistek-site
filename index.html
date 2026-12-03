@@ -330,6 +330,19 @@ function init() {
   zEnd.scale.setScalar(1.4);
   scene.add(zEnd);
 
+  // ---------- camera flight path (hero → around the Z → ice field → ring → end Z) ----------
+  const V = (x, y, zz) => new THREE.Vector3(x, y, zz);
+  const PATH = new THREE.CatmullRomCurve3([
+    V(0, 0.3, 9.5),        // hero
+    V(4.5, 1.2, 9),        // statement: Z slides out to the right edge
+    V(9, 0.6, -1),         // services begin: wide past the Z so it never covers the panels
+    V(-1.5, 0.8, -13),     // services: through the ice field
+    V(1.5, -0.4, -22),     // how we work
+    V(0, 0, -29),          // packages: approaching the ring
+    V(0, 0, -36),          // faq: through the ring
+    V(0, 1.6, -45),        // contact: the end Z sits low, under the form
+  ], false, 'centripetal');
+
   // ---------- ice crystals ----------
   const crystalGeo = (() => {
     // six-sided spike: a short prism capped by a point, like a quartz/ice crystal
@@ -356,10 +369,13 @@ function init() {
     const a = (i / 12) * Math.PI * 2;
     addCrystal(2.6 + Math.cos(a) * rand(1.6, 3.4), -2.6, Math.sin(a) * rand(1.4, 3), rand(0.35, 0.8), i % 3 ? iceMat : iceGreen, 0.35);
   }
-  // floating field along the flight path
-  for (let i = 0; i < (small ? 22 : 40); i++) {
-    const zz = rand(-6, -46), side = Math.random() < 0.5 ? -1 : 1;
-    addCrystal(side * rand(2.2, 9), rand(-3.5, 4.5), zz, rand(0.25, 0.9), i % 4 ? iceMat : iceGreen, Math.PI);
+  // floating field along the flight path, kept at least 3.5 units from where the camera flies
+  const pathPts = PATH.getSpacedPoints(160);
+  const clear = (x, y, zz) => pathPts.every((p) => Math.hypot(p.x - x, p.y - y, p.z - zz) > 3.5);
+  for (let i = 0, placed = 0; placed < (small ? 22 : 40) && i < 600; i++) {
+    const x = rand(-11, 11), y = rand(-3.5, 4.5), zz = rand(-6, -46);
+    if (!clear(x, y, zz)) continue;
+    addCrystal(x, y, zz, rand(0.25, 0.9), placed++ % 4 ? iceMat : iceGreen, Math.PI);
   }
   // ice ring the camera flies through
   const ringZ = -32;
@@ -409,19 +425,9 @@ function init() {
   const zHome = small ? new THREE.Vector3(0, 2.6, 0) : new THREE.Vector3(2.6, 0, 0); // phone: above the headline
   z.position.copy(zHome);
   z.scale.setScalar(small ? 0.5 : 1);
-  const V = (x, y, zz) => new THREE.Vector3(x, y, zz);
-  const posPath = new THREE.CatmullRomCurve3([
-    V(0, 0.3, 9.5),        // hero
-    V(5.5, 1.4, 7),        // statement: around the Z, which drifts to the right edge
-    V(7, 0.2, -3),         // services begin: wide past the Z so it doesn't cover the panels
-    V(-1.5, 0.8, -13),     // services: through the ice field
-    V(1.5, -0.4, -22),     // how we work
-    V(0, 0, -29),          // packages: approaching the ring
-    V(0, 0, -36),          // faq: through the ring
-    V(0, 1.8, -45),        // contact: the end Z, far ahead
-  ], false, 'centripetal');
+  const posPath = PATH;
   const lookPath = new THREE.CatmullRomCurve3([
-    V(0, 0, 0), V(-1.2, 0.2, 0), V(1, -0.3, -12), V(0, 0, -22), V(0, 0, -30), V(0, 0, ringZ), V(0, 0, -50), V(0, 0.6, -62),
+    V(0, 0, 0), V(-3.5, 0.2, 0), V(2, -0.3, -12), V(0, 0, -22), V(0, 0, -30), V(0, 0, ringZ), V(0, 1, -50), V(0, 5.5, -62),
   ], false, 'centripetal');
 
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
@@ -450,7 +456,7 @@ function init() {
 
   function frame() {
     const t = clock.getElapsedTime();
-    smooth += (progress - smooth) * (reduce ? 1 : 0.08);
+    smooth += (progress - smooth) * (reduce ? 1 : 0.12);
     pointer.sx += (pointer.x - pointer.sx) * 0.05;
     pointer.sy += (pointer.y - pointer.sy) * 0.05;
 
@@ -463,7 +469,9 @@ function init() {
     // Z: idle turn + turns further as you scroll past it
     z.rotation.y = -0.45 + Math.sin(t * 0.4) * 0.12 + smooth * 5 + pointer.sx * 0.5;
     z.rotation.x = 0.12 + Math.sin(t * 0.6) * 0.05 + pointer.sy * 0.3;
-    z.position.y = zHome.y + Math.sin(t * 0.8) * 0.08;
+    // once the camera has passed it, the Z sinks into the ice so it never sits behind the services panels
+    const sink = Math.min(Math.max((smooth - 0.12) / 0.07, 0), 1);
+    z.position.y = zHome.y + Math.sin(t * 0.8) * 0.08 - sink * sink * 9;
     zEnd.rotation.y = Math.sin(t * 0.3) * 0.35;
 
     if (!reduce) {
