@@ -319,3 +319,7 @@ body:not(.home) .nav { background: rgba(0,0,0,.85); }
 
 /* desktop: once the 3D scene runs, the robot's monitor shows each service, so the HTML mockups step aside */
 @media (min-width: 961px) { .has-3d .stage { visibility: hidden; } }
+
+.form-msg { color: #ff6b6b; font-size: 15px; }
+.form-msg:empty { display: none; }
+.form-msg a { color: inherit; }

@@ -261,3 +261,36 @@
     if (navigator.clipboard) navigator.clipboard.writeText(email).then(done, done); else done();
   }));
 })();
+
+// Contact form → GoHighLevel inbound webhook. A GHL workflow then creates/updates the contact
+// and emails the team. Runs after the validation handler above, which cancels bad submissions.
+(() => {
+  const form = document.querySelector('.contact form');
+  const url = form && form.dataset.webhook;
+  if (!url) return;
+  const msg = document.createElement('p');
+  msg.className = 'form-msg'; msg.setAttribute('role', 'alert');
+  form.append(msg);
+  form.addEventListener('submit', async (e) => {
+    if (e.defaultPrevented) return; // failed validation
+    e.preventDefault();
+    if (form.website.value) { location.href = 'thanks.html'; return; } // honeypot: bots get a fake success
+    const btn = form.querySelector('button[type="submit"]'), label = btn.querySelector('span') || btn;
+    const f = Object.fromEntries(new FormData(form));
+    const name = f.name.trim(), [first, ...rest] = name.split(/\s+/);
+    const body = {
+      first_name: first, last_name: rest.join(' '), full_name: name,
+      email: f.email.trim(), service: f.service, message: f.message.trim(),
+      source: 'zoistek.com website form', page: location.href, submitted_at: new Date().toISOString(),
+    };
+    btn.disabled = true; label.textContent = 'Sending…'; msg.textContent = '';
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      location.href = 'thanks.html';
+    } catch {
+      btn.disabled = false; label.textContent = 'Send message';
+      msg.innerHTML = 'Sorry, that didn\'t send. Please try again or email <a href="mailto:info@zoistek.com">info@zoistek.com</a>.';
+    }
+  });
+})();
