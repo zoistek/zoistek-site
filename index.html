@@ -327,7 +327,8 @@ function init() {
   scene.add(z);
   const zEnd = makeZ();
   zEnd.position.set(0, 0.6, -62); // far back, so it sits behind the contact section rather than over it
-  zEnd.scale.setScalar(1.4);
+  zEnd.scale.setScalar(small ? 0.75 : 1.4);
+  if (small) zEnd.position.y = -1.2; // phone: smaller and lower, so it sits below the contact text
   scene.add(zEnd);
 
   // ---------- camera flight path (hero → around the Z → ice field → ring → end Z) ----------

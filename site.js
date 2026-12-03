@@ -243,3 +243,21 @@
     });
   }
 })();
+
+// Email links: still open the mail app, but also copy the address and confirm,
+// because many PCs have no mail app set up and the click would otherwise do nothing.
+(() => {
+  const toast = document.createElement('div');
+  toast.className = 'toast'; toast.setAttribute('role', 'status'); toast.setAttribute('aria-live', 'polite');
+  document.body.append(toast);
+  let hide;
+  document.querySelectorAll('a[href^="mailto:"]').forEach((a) => a.addEventListener('click', () => {
+    const email = a.getAttribute('href').slice(7).split('?')[0];
+    const done = () => {
+      toast.textContent = 'Email copied: ' + email;
+      toast.classList.add('on'); clearTimeout(hide);
+      hide = setTimeout(() => toast.classList.remove('on'), 2600);
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(email).then(done, done); else done();
+  }));
+})();
