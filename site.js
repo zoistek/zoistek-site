@@ -77,9 +77,23 @@
     onEnter: (els) => gsap.to(els, { opacity: 1, y: 0, duration: reduce ? 0 : 1, stagger: 0.09, ease: 'power3.out' }),
   });
 
-  // section headings rise in
-  if (!reduce) $$('.how h2, .packages h2, .faq h2, .contact h2, .services-list h2').forEach((h) =>
-    gsap.from(h, { y: 50, opacity: 0, duration: 1.1, ease: 'power3.out', scrollTrigger: { trigger: h, start: 'top 90%' } }));
+  // section headings rise word by word out of a mask
+  if (!reduce) $$('.how h2, .packages h2, .faq h2, .contact h2, .services-list h2').forEach((h) => {
+    const wrap = (node) => [...node.childNodes].forEach((n) => {
+      if (n.nodeType === 3) {
+        const frag = document.createDocumentFragment();
+        n.textContent.split(/(\s+)/).forEach((t) => {
+          if (!t) return;
+          if (/^\s+$/.test(t)) return frag.append(t);
+          const o = document.createElement('span'); o.className = 'wd';
+          const i = document.createElement('span'); i.textContent = t; o.append(i); frag.append(o);
+        });
+        n.replaceWith(frag);
+      } else wrap(n);
+    });
+    wrap(h); h.classList.add('rise');
+    gsap.from($$('.wd > span', h), { yPercent: 110, duration: 1, stagger: 0.08, ease: 'power4.out', scrollTrigger: { trigger: h, start: 'top 88%' } });
+  });
 
   // statement: words light up as you scroll through it
   const words = $('.words');
@@ -105,4 +119,127 @@
 
   // hero copy drifts up and fades as the camera starts to move
   if (!reduce) gsap.to('.hero-copy', { y: -120, opacity: 0, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
+})();
+
+// Interactions (own code, Bencho-style): magnetic headline, step player, FAQ accordion, price count-up, form checks.
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fine = matchMedia('(pointer: fine)').matches;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  // magnetic headline: letters lean toward the cursor
+  const mag = $('.magnetic');
+  if (mag && fine && !reduce) {
+    const split = (node) => [...node.childNodes].forEach((n) => {
+      if (n.nodeType === 3) {
+        const frag = document.createDocumentFragment();
+        [...n.textContent].forEach((ch) => {
+          if (ch === ' ') return frag.append(' ');
+          const s = document.createElement('span'); s.className = 'ch'; s.textContent = ch; frag.append(s);
+        });
+        n.replaceWith(frag);
+      } else split(n);
+    });
+    split(mag);
+    mag.setAttribute('aria-label', 'More leads. More sales.');
+    const chars = $$('.ch', mag);
+    let mx = -9999, my = -9999, queued = false;
+    const run = () => {
+      queued = false;
+      chars.forEach((c) => {
+        const r = c.getBoundingClientRect();
+        const dx = mx - (r.left + r.width / 2), dy = my - (r.top + r.height / 2);
+        const d = Math.hypot(dx, dy), R = 180;
+        if (d < R) {
+          const f = (1 - d / R) * 0.22;
+          c.style.transform = `translate(${dx * f}px, ${dy * f}px) rotate(${dx * f * 0.15}deg)`;
+        } else c.style.transform = '';
+      });
+    };
+    const hero = $('.hero');
+    hero.addEventListener('pointermove', (e) => { mx = e.clientX; my = e.clientY; if (!queued) { queued = true; requestAnimationFrame(run); } });
+    hero.addEventListener('pointerleave', () => { mx = my = -9999; requestAnimationFrame(run); });
+  }
+
+  // step player: auto-advances while on screen, pauses on hover, click to jump
+  const player = $('.player');
+  if (player) {
+    const tabs = $$('.tab', player), panes = $$('.pane', player);
+    let cur = 0;
+    const go = (i) => {
+      cur = (i + tabs.length) % tabs.length;
+      tabs.forEach((t, k) => { t.classList.toggle('is-on', k === cur); t.setAttribute('aria-selected', k === cur); });
+      panes.forEach((p, k) => p.classList.toggle('is-on', k === cur));
+      // restart the bar animation on the active tab
+      const bar = tabs[cur].querySelector('i'); bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => go(i));
+      t.querySelector('i').addEventListener('animationend', () => { if (!reduce) go(cur + 1); });
+      t.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); go(cur + 1); tabs[cur].focus(); }
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); go(cur - 1); tabs[cur].focus(); }
+      });
+    });
+    player.addEventListener('pointerenter', () => player.classList.add('paused'));
+    player.addEventListener('pointerleave', () => player.classList.remove('paused'));
+    if (reduce) player.classList.add('paused');
+    else new IntersectionObserver(([e]) => player.classList.toggle('paused', !e.isIntersecting)).observe(player);
+  }
+
+  // FAQ: smooth open/close, one open at a time
+  $$('.faq details').forEach((d) => {
+    const s = d.querySelector('summary'), a = d.querySelector('.ans');
+    s.addEventListener('click', (e) => {
+      if (reduce || !a.animate) return;
+      e.preventDefault();
+      const close = (el) => {
+        const ans = el.querySelector('.ans');
+        ans.animate([{ height: ans.offsetHeight + 'px' }, { height: '0px' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => { el.open = false; };
+      };
+      if (d.open) return close(d);
+      $$('.faq details[open]').forEach(close);
+      d.open = true;
+      a.animate([{ height: '0px' }, { height: a.offsetHeight + 'px' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    });
+  });
+
+  // prices count up when the cards come into view
+  const counts = $$('.count');
+  if (counts.length && !reduce) {
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (!e.isIntersecting) return;
+      io.unobserve(e.target);
+      const el = e.target, to = +el.dataset.to, t0 = performance.now(), dur = 1400;
+      const step = (now) => {
+        const p = Math.min((now - t0) / dur, 1), v = Math.round(to * (1 - Math.pow(1 - p, 4)));
+        el.textContent = v.toLocaleString('en-GB');
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }), { threshold: 0.6 });
+    counts.forEach((c) => io.observe(c));
+  }
+
+  // contact form: friendly inline errors before it is sent
+  const form = $('.contact form');
+  if (form) {
+    const checks = [['f-name', (v) => v.trim().length > 1], ['f-email', (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())], ['f-msg', (v) => v.trim().length > 4]];
+    checks.forEach(([id]) => {
+      const el = document.getElementById(id);
+      el.setAttribute('aria-describedby', 'e-' + id.slice(2));
+      el.addEventListener('input', () => el.parentElement.classList.remove('bad'));
+    });
+    form.addEventListener('submit', (e) => {
+      let first = null;
+      checks.forEach(([id, ok]) => {
+        const el = document.getElementById(id), bad = !ok(el.value);
+        el.parentElement.classList.toggle('bad', bad);
+        el.setAttribute('aria-invalid', bad);
+        if (bad && !first) first = el;
+      });
+      if (first) { e.preventDefault(); first.focus(); }
+    });
+  }
 })();
