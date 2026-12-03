@@ -3,11 +3,12 @@
   let ctx = null, muted = false; // sound on by default; visitors can turn it off
   try { muted = localStorage.getItem('zMute') === '1'; } catch {}
   const unlock = () => { if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } ctx?.resume?.(); };
-  addEventListener('pointerdown', unlock, { capture: true }); addEventListener('keydown', unlock, { capture: true });
+  // phones only grant audio on a finished tap (touchend/click), desktops on mousedown/keydown: listen to all, keep trying until it runs
+  ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach((e) => addEventListener(e, unlock, { capture: true, passive: true }));
   // modern UI palette: soft attack, short glassy sines, a touch of filtering; master bus keeps it gentle
   let bus = null;
   const out = () => { if (!bus) { const comp = ctx.createDynamicsCompressor(), hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180; bus = hp; hp.connect(comp).connect(ctx.destination); } return bus; };
-  const ok = () => !muted && ctx && ctx.state === 'running';
+  const ok = () => { if (muted || !ctx || ctx.state === 'closed') return false; if (ctx.state !== 'running') ctx.resume?.(); return true; }; // sounds queued while resuming play right after
   const note = (freq, at, dur, vol, glide = 1) => {
     const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(freq, t); if (glide !== 1) o.frequency.exponentialRampToValueAtTime(freq * glide, t + dur);
