@@ -1,3 +1,48 @@
+// Sound effects, generated in the browser (no audio files, ~1KB). Browsers only allow sound after the first click/tap.
+(() => {
+  let ctx = null, muted = false;
+  try { muted = localStorage.getItem('zMute') === '1'; } catch {}
+  const unlock = () => { if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } ctx?.resume?.(); };
+  addEventListener('pointerdown', unlock, { capture: true }); addEventListener('keydown', unlock, { capture: true });
+  // modern UI palette: soft attack, short glassy sines, a touch of filtering; master bus keeps it gentle
+  let bus = null;
+  const out = () => { if (!bus) { const comp = ctx.createDynamicsCompressor(), hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180; bus = hp; hp.connect(comp).connect(ctx.destination); } return bus; };
+  const ok = () => !muted && ctx && ctx.state === 'running';
+  const note = (freq, at, dur, vol, glide = 1) => {
+    const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(freq, t); if (glide !== 1) o.frequency.exponentialRampToValueAtTime(freq * glide, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(out()); o.start(t); o.stop(t + dur + 0.03);
+  };
+  const air = (dur, vol, from, to) => {
+    const t = ctx.currentTime, b = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    n.buffer = b; f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    n.connect(f).connect(g).connect(out()); n.start(t);
+  };
+  let lastTick = 0;
+  window.zSound = {
+    // text reveal: a faint haptic-style tick
+    tick: () => { if (!ok()) return; const n = performance.now(); if (n - lastTick < 55) return; lastTick = n; note(3400, 0, 0.018, 0.018, 0.85); },
+    // service change: two-note glass chime (E6 -> B6)
+    blip: () => { if (!ok()) return; note(1318.5, 0, 0.16, 0.035); note(1975.5, 0.055, 0.22, 0.03); },
+    // button tap: short soft pop
+    click: () => { if (!ok()) return; note(1150, 0, 0.045, 0.06, 0.7); },
+    // step/tab change: airy swipe with a soft tone underneath
+    whoosh: () => { if (!ok()) return; air(0.26, 0.035, 900, 3800); note(880, 0.04, 0.18, 0.02, 1.25); },
+  };
+  document.addEventListener('click', (e) => { if (e.target.closest('a, button, summary, .btn') && !e.target.closest('.sound-toggle')) window.zSound.click(); });
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'sound-toggle';
+  const show = () => { btn.textContent = muted ? '🔇' : '🔊'; btn.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off'); btn.setAttribute('aria-pressed', String(!muted)); };
+  btn.addEventListener('click', () => { muted = !muted; try { localStorage.setItem('zMute', muted ? '1' : '0'); } catch {} show(); if (!muted) { unlock(); setTimeout(() => window.zSound.blip(), 30); } });
+  show();
+  const add = () => document.body.appendChild(btn);
+  document.body ? add() : addEventListener('DOMContentLoaded', add);
+})();
+
 // Page behaviour: smooth scroll, reveals, word highlight, pinned services, loader.
 // Works without the 3D world; if GSAP fails to load, all content simply shows.
 (() => {
@@ -22,7 +67,9 @@
 
   // services: which of the five is active, from scroll position inside the tall section
   const svcs = $$('.svc'), mocks = $$('.mock');
+  let lastSvc = -1;
   const setActive = (i) => {
+    if (i !== lastSvc) { if (lastSvc !== -1) window.zSound?.blip(); lastSvc = i; }
     svcs.forEach((el, k) => el.classList.toggle('is-active', k === i));
     mocks.forEach((el, k) => el.classList.toggle('is-active', k === i));
   };
@@ -102,10 +149,10 @@
       } else split(n);
     });
     split(words);
-    const ws = $$('.w', words);
+    const ws = $$('.w', words); let lastN = 0;
     ScrollTrigger.create({
       trigger: words, start: 'top 80%', end: 'bottom 45%', scrub: true,
-      onUpdate: (s) => { const n = Math.round(s.progress * ws.length); ws.forEach((w, i) => (w.style.opacity = i < n ? 1 : '')); },
+      onUpdate: (s) => { const n = Math.round(s.progress * ws.length); if (n !== lastN) { window.zSound?.tick(); lastN = n; } ws.forEach((w, i) => (w.style.opacity = i < n ? 1 : '')); },
     });
   }
 
@@ -175,6 +222,7 @@
       t.setAttribute('aria-controls', panes[k].id); panes[k].setAttribute('aria-labelledby', t.id);
     });
     const go = (i) => {
+      if ((i + tabs.length) % tabs.length !== cur) window.zSound?.whoosh();
       cur = (i + tabs.length) % tabs.length;
       tabs.forEach((t, k) => { const on = k === cur; t.classList.toggle('is-on', on); t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
       panes.forEach((p, k) => { const on = k === cur; p.classList.toggle('is-on', on); p.toggleAttribute('inert', !on); p.setAttribute('aria-hidden', String(!on)); });
